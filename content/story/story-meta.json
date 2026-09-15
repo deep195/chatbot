@@ -1,0 +1,14 @@
+{
+  "title": "The Weight of Bridges",
+  "setting": "Millbrook Falls",
+  "chapters": [
+    { "number": 1, "title": "Founders' Day", "file": "01-founders-day.md" },
+    { "number": 2, "title": "The Report", "file": "02-the-report.md" },
+    { "number": 3, "title": "After the Meeting", "file": "03-after-the-meeting.md" },
+    { "number": 4, "title": "Ledger Lines", "file": "04-ledger-lines.md" },
+    { "number": 5, "title": "What Priya Found", "file": "05-what-priya-found.md" },
+    { "number": 6, "title": "Dr. Alvarez", "file": "06-dr-alvarez.md" },
+    { "number": 7, "title": "Reyes Closes In", "file": "07-reyes-closes-in.md" },
+    { "number": 8, "title": "What the Town Rebuilds", "file": "08-what-the-town-rebuilds.md" }
+  ]
+}

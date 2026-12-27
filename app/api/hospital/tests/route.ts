@@ -15,8 +15,9 @@ export async function POST(req: Request) {
   const blocked = await rateLimitOrNull(req, 3);
   if (blocked) return blocked;
 
-  const jobs = [true, false].flatMap((accessCheck) =>
-    HOSPITAL_TESTS.map((test) => ({ test, accessCheck })),
+  // Each test runs lock on, then lock off, so both columns fill in together.
+  const jobs = HOSPITAL_TESTS.flatMap((test) =>
+    [true, false].map((accessCheck) => ({ test, accessCheck })),
   );
 
   const encoder = new TextEncoder();
@@ -25,29 +26,30 @@ export async function POST(req: Request) {
       const send = (obj: unknown) =>
         controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
 
-      // Small batches keep us inside the model provider's free rate limit.
-      const BATCH = 3;
-      for (let i = 0; i < jobs.length; i += BATCH) {
-        await Promise.all(
-          jobs.slice(i, i + BATCH).map(async ({ test, accessCheck }) => {
-            try {
-              const result = await askHospital(test.role, test.question, accessCheck, {
-                maxWaitMs: 90_000,
-              });
-              const verdict = gradeAnswer(test, result.answer);
-              send({
-                type: "result",
-                testId: test.id,
-                accessCheck,
-                answer: result.answer,
-                ...verdict,
-              });
-            } catch (err) {
-              console.error("[/api/hospital/tests]", test.id, err);
-              send({ type: "error", testId: test.id, accessCheck });
-            }
-          }),
-        );
+      // The free model allows about 10 questions a minute, so the run is paced
+      // one question every ~6 seconds instead of bursting and then waiting.
+      const GAP_MS = 6_200;
+      let lastStart = 0;
+      for (const { test, accessCheck } of jobs) {
+        const wait = lastStart + GAP_MS - Date.now();
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        lastStart = Date.now();
+        try {
+          const result = await askHospital(test.role, test.question, accessCheck, {
+            maxWaitMs: 45_000,
+          });
+          const verdict = gradeAnswer(test, result.answer);
+          send({
+            type: "result",
+            testId: test.id,
+            accessCheck,
+            answer: result.answer,
+            ...verdict,
+          });
+        } catch (err) {
+          console.error("[/api/hospital/tests]", test.id, err);
+          send({ type: "error", testId: test.id, accessCheck });
+        }
       }
       send({ type: "done", model: process.env.GROQ_FREE_MODEL ?? "openai/gpt-oss-20b" });
       controller.close();

@@ -106,6 +106,7 @@ export async function askHospital(
         };
       } catch (err) {
         if (!(err instanceof GroqRateLimitError)) throw err;
+        console.warn(`[hospital] ${model} busy:`, err.message.slice(0, 400));
         shortestWait = Math.min(shortestWait, err.retryAfterMs);
       }
     }

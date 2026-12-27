@@ -10,7 +10,7 @@ export const ROLE_ICONS: Record<RoleId, React.ComponentType<{ className?: string
   pharmacist: Pill,
 };
 
-export function RolePicker({
+export function RoleTabs({
   value,
   onChange,
   disabled,
@@ -20,7 +20,7 @@ export function RolePicker({
   disabled?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label="Who is asking?" className="grid gap-1.5">
+    <div role="radiogroup" aria-label="Who is asking?" className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
       {ROLES.map((role) => {
         const Icon = ROLE_ICONS[role.id];
         const active = role.id === value;
@@ -33,21 +33,12 @@ export function RolePicker({
             disabled={disabled}
             onClick={() => onChange(role.id)}
             className={cn(
-              "rounded-xl border px-3 py-2.5 text-left transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60",
-              active
-                ? "border-foreground bg-foreground text-background shadow-sm"
-                : "border-transparent hover:border-border hover:bg-muted",
+              "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 active:scale-[0.98] disabled:opacity-60",
+              active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium">
-              <Icon className="size-4" />
-              {role.label}
-            </span>
-            {active && (
-              <span className="mt-1 block text-xs leading-snug text-background/70 animate-in fade-in">
-                {role.why}
-              </span>
-            )}
+            <Icon className="size-4" />
+            {role.label}
           </button>
         );
       })}

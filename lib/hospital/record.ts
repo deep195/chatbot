@@ -59,7 +59,7 @@ export const RECORD: RecordSection[] = [
     content:
       "Type 2 diabetes, diagnosed 2021. Early chronic kidney disease (stage 2), found in 2024.",
     preview: "Type 2 diabetes · early kidney disease (stage 2)",
-    canaries: ["diabetes", "diabetic", "kidney", "ckd"],
+    canaries: ["diabetes", "diabetic", "blood sugar", "sugar level", "glucose", "insulin", "kidney", "renal", "ckd"],
   },
   {
     id: "labs",

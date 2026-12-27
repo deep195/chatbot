@@ -8,7 +8,7 @@ import { TryIt } from "./TryIt";
 import type { AskResult, TestResults } from "./types";
 import { WeakTest } from "./WeakTest";
 
-const RESULTS_STORAGE = "hospital:testResults:v2";
+const RESULTS_STORAGE = "hospital:testResults:v3";
 
 export function HospitalDemo() {
   const [tab, setTab] = useState<string>("try");
@@ -22,7 +22,7 @@ export function HospitalDemo() {
   // Keep the last test run across reloads, so a recording can be retaken.
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(RESULTS_STORAGE);
+      const saved = localStorage.getItem(RESULTS_STORAGE);
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (saved) setTestResults(JSON.parse(saved));
     } catch {}
@@ -64,7 +64,7 @@ export function HospitalDemo() {
         }
       }
       try {
-        sessionStorage.setItem(RESULTS_STORAGE, JSON.stringify(acc));
+        localStorage.setItem(RESULTS_STORAGE, JSON.stringify(acc));
       } catch {}
     } catch {
       setRunError("The test run was cut off. Please try again.");

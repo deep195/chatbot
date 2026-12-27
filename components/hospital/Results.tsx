@@ -153,7 +153,7 @@ export function Results({
         })}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Scores come from this run only. Nothing is saved or typed in by hand.
+        Scores come from the last real run in this browser, kept so a reload doesn’t lose them. Nothing is typed in by hand.
         The AI can phrase things differently each time, so a rerun can change a result.
       </p>
     </div>

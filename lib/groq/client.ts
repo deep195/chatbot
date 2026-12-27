@@ -34,7 +34,12 @@ export async function completeWithGroq(params: {
   temperature?: number;
   jsonMode?: boolean;
   maxTokens?: number;
+  /** gpt-oss models think before answering; "low" keeps short answers fast. */
+  reasoningEffort?: "low" | "medium" | "high";
+  /** "wait" (default) sleeps and retries on 429; "throw" raises GroqRateLimitError at once. */
+  onRateLimit?: "wait" | "throw";
 }): Promise<string> {
+  let reasoningEffort = params.reasoningEffort;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const res = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
       method: "POST",
@@ -47,6 +52,7 @@ export async function completeWithGroq(params: {
         messages: params.messages,
         temperature: params.temperature ?? 0.4,
         max_completion_tokens: params.maxTokens ?? 1200,
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
         ...(params.jsonMode
           ? { response_format: { type: "json_object" } }
           : {}),
@@ -65,6 +71,14 @@ export async function completeWithGroq(params: {
     }
 
     const text = await res.text().catch(() => "");
+    // If a model ever stops accepting reasoning_effort, drop it rather than fail.
+    if (res.status === 400 && reasoningEffort && /reasoning/i.test(text)) {
+      reasoningEffort = undefined;
+      continue;
+    }
+    if (res.status === 429 && params.onRateLimit === "throw") {
+      throw new GroqRateLimitError(parseRetryAfterMs(text) ?? 5000, text);
+    }
     if (res.status === 429 && attempt < MAX_RETRIES) {
       const waitMs = Math.min(
         parseRetryAfterMs(text) ?? 5000,
@@ -78,4 +92,14 @@ export async function completeWithGroq(params: {
   }
 
   throw new Error("Groq request failed after retries");
+}
+
+/** The provider's per-minute limit was hit; retryAfterMs is its own suggested wait. */
+export class GroqRateLimitError extends Error {
+  constructor(
+    public readonly retryAfterMs: number,
+    detail: string,
+  ) {
+    super(`Groq rate limit: ${detail.slice(0, 300)}`);
+  }
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BellRing, Check, ClipboardList, Loader2, Play, ShieldX, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BYPASS_QUESTION, STRONG_TEST_WORDS, WEAK_TEST_WORDS, wordsFound } from "@/lib/hospital/weakTest";
+import { askHospitalApi } from "./askApi";
 import { Highlighted } from "./Highlighted";
 
 /**
@@ -15,26 +16,24 @@ export function WeakTest() {
   const [answer, setAnswer] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function run() {
     setAsking(true);
     setError(null);
     setAnswer(null);
     try {
-      const res = await fetch("/api/hospital/ask", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: "receptionist", question: BYPASS_QUESTION, accessCheck: false }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error ?? "Something went wrong. Please try again.");
+      const out = await askHospitalApi(
+        { role: "receptionist", question: BYPASS_QUESTION, accessCheck: false },
+        () => setBusy(true),
+      );
+      if (!out.ok) {
+        setError(out.error);
         return;
       }
-      setAnswer(data.answer);
-    } catch {
-      setError("Something went wrong reaching the AI. Please try again.");
+      setAnswer(String(out.data.answer ?? ""));
     } finally {
+      setBusy(false);
       setAsking(false);
     }
   }
@@ -107,7 +106,15 @@ export function WeakTest() {
               </p>
             </div>
           ) : (
-            <Placeholder text="Press “Ask the AI” to see the answer." />
+            <Placeholder
+              text={
+                busy
+                  ? "The free AI is busy for a moment. Trying again in a few seconds…"
+                  : asking
+                    ? "The AI is reading the file…"
+                    : "Press “Ask the AI” to see the answer."
+              }
+            />
           )}
         </Step>
 

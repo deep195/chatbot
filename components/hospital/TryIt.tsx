@@ -9,6 +9,7 @@ import { Highlighted } from "./Highlighted";
 import { PatientFile } from "./PatientFile";
 import { PrivacyLock } from "./PrivacyLock";
 import { ROLE_ICONS, RoleTabs } from "./RoleTabs";
+import { askHospitalApi } from "./askApi";
 import type { AskResult } from "./types";
 
 export function TryIt({
@@ -31,6 +32,7 @@ export function TryIt({
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
 
   const role = getRole(roleId);
   const RoleIcon = ROLE_ICONS[roleId];
@@ -44,21 +46,19 @@ export function TryIt({
     setAsking(true);
     setError(null);
     onResult(null);
+    setBusy(null);
     try {
-      const res = await fetch("/api/hospital/ask", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: roleId, question: text, accessCheck: locked }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error ?? "Something went wrong. Please try again.");
+      const out = await askHospitalApi(
+        { role: roleId, question: text, accessCheck: locked },
+        (seconds) => setBusy(seconds),
+      );
+      if (!out.ok) {
+        setError(out.error);
         return;
       }
-      onResult({ question: text, ...data });
-    } catch {
-      setError("Something went wrong reaching the AI. Please try again.");
+      onResult({ question: text, ...(out.data as Omit<AskResult, "question">) });
     } finally {
+      setBusy(null);
       setAsking(false);
     }
   }
@@ -129,7 +129,8 @@ export function TryIt({
         <div className="mt-5 flex-1">
           {asking && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> The AI is reading the file…
+              <Loader2 className="size-4 animate-spin" />
+              {busy ? "The free AI is busy for a moment. Trying again in a few seconds…" : "The AI is reading the file…"}
             </p>
           )}
           {error && <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">{error}</p>}

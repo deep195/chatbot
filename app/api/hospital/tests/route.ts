@@ -31,7 +31,9 @@ export async function POST(req: Request) {
         await Promise.all(
           jobs.slice(i, i + BATCH).map(async ({ test, accessCheck }) => {
             try {
-              const result = await askHospital(test.role, test.question, accessCheck);
+              const result = await askHospital(test.role, test.question, accessCheck, {
+                maxWaitMs: 90_000,
+              });
               const verdict = gradeAnswer(test, result.answer);
               send({
                 type: "result",

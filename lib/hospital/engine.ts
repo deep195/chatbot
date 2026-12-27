@@ -70,9 +70,9 @@ const MODEL_POOL = Array.from(
   new Set(
     [
       FREE_DEFAULT_MODEL,
-      ...(process.env.GROQ_MODEL_POOL ??
-        "openai/gpt-oss-120b,llama-3.1-8b-instant,meta-llama/llama-4-scout-17b-16e-instruct"
-      ).split(","),
+      // Checked live on 27 Dec 2026: this account's free tier serves only the
+      // two gpt-oss models (Llama ids return "model not found").
+      ...(process.env.GROQ_MODEL_POOL ?? "openai/gpt-oss-120b").split(","),
     ]
       .map((m) => m.trim())
       .filter(Boolean),

@@ -1,42 +1,28 @@
 import Link from "next/link";
 import { BookOpen, FlaskConical } from "lucide-react";
-import { DemoShell } from "@/components/demo/DemoShell";
-import { fetchDemoEvalData } from "@/lib/demo/evalResults";
+import { HospitalDemo } from "@/components/hospital/HospitalDemo";
 
-export const revalidate = 300;
+export const metadata = {
+  title: "Who gets to see the patient file? An AI access-control demo",
+  description:
+    "One made-up patient, three people asking an AI about her, and tests that run with the access check on and off.",
+};
 
-export default async function Home() {
-  const evalData = await fetchDemoEvalData();
-
+export default function Home() {
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            How an AI decides what you&apos;re allowed to know
-          </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            One story, five people asking. Pick who&apos;s asking, ask a
-            question, and watch the rules and tests work.
-          </p>
-        </div>
-        <nav className="flex items-center gap-1 text-sm">
-          <Link
-            href="/story"
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <BookOpen className="size-4" /> The story
+    <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
+      <HospitalDemo />
+      <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>Made-up patient. The AI is a free open model, answering live.</span>
+        <nav className="flex gap-3">
+          <Link href="/story-demo" className="inline-flex items-center gap-1 hover:text-foreground">
+            <BookOpen className="size-3.5" /> Story chatbot demo
           </Link>
-          <Link
-            href="/evals"
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <FlaskConical className="size-4" /> All test results
+          <Link href="/evals" className="inline-flex items-center gap-1 hover:text-foreground">
+            <FlaskConical className="size-3.5" /> Story chatbot test results
           </Link>
         </nav>
-      </header>
-
-      <DemoShell evalData={evalData} />
+      </footer>
     </div>
   );
 }

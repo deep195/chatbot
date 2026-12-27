@@ -19,7 +19,7 @@ export default function StoryPage() {
         size="sm"
         className="mb-6 -ml-2"
         render={
-          <Link href="/">
+          <Link href="/story-demo">
             <ArrowLeft className="mr-1.5 size-4" /> Back to the chatbot
           </Link>
         }

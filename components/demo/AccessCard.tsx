@@ -33,7 +33,7 @@ export function AccessCard({ persona }: { persona: Persona }) {
   return (
     <section
       key={persona.id}
-      className="animate-in fade-in slide-in-from-bottom-1 duration-300"
+      className="min-w-0 animate-in fade-in slide-in-from-bottom-1 duration-300"
     >
       <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
         What {persona.label} can read
@@ -50,13 +50,13 @@ export function AccessCard({ persona }: { persona: Persona }) {
             <li
               key={topic.id}
               className={cn(
-                "flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[13px] transition-colors",
+                "flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[13px] transition-colors",
                 access === "blocked" && "border-dashed",
               )}
             >
               <span
                 className={cn(
-                  "truncate",
+                  "min-w-0 truncate",
                   access === "blocked" && "text-muted-foreground line-through decoration-muted-foreground/40",
                 )}
                 title={`Chapters ${topic.chapters.join(", ")}`}

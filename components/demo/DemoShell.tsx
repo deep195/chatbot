@@ -181,9 +181,9 @@ export function DemoShell({ evalData }: { evalData: DemoEvalData | null }) {
   const PersonaIcon = PERSONA_ICONS[personaId];
 
   return (
-    <div className="grid flex-1 gap-5 lg:grid-cols-[250px_minmax(0,1fr)_320px]">
+    <div className="grid flex-1 gap-5 lg:grid-cols-[270px_minmax(0,1fr)_320px]">
       {/* 1 — who's asking */}
-      <aside className="flex flex-col gap-6 rounded-2xl border bg-card/60 p-4">
+      <aside className="flex min-w-0 flex-col gap-6 rounded-2xl border bg-card/60 p-4 lg:h-[calc(100vh-190px)] lg:overflow-y-auto">
         <div>
           <StepLabel n={1} text="Who's asking?" />
           <PersonaPicker value={personaId} onChange={switchPersona} disabled={loading} />
@@ -289,7 +289,7 @@ export function DemoShell({ evalData }: { evalData: DemoEvalData | null }) {
       </section>
 
       {/* 3 — the tests */}
-      <aside className="rounded-2xl border bg-card/60 p-4 lg:h-[calc(100vh-190px)] lg:overflow-hidden">
+      <aside className="min-w-0 rounded-2xl border bg-card/60 p-4 lg:h-[calc(100vh-190px)] lg:overflow-hidden">
         <StepLabel n={3} text="How it's tested" />
         <div className="h-[calc(100%-2rem)]">
           <EvalSetPanel

@@ -18,6 +18,7 @@ export function TryIt({
   onLockChange,
   result,
   onResult,
+  onSeeTests,
 }: {
   roleId: RoleId;
   onRoleChange: (r: RoleId) => void;
@@ -25,6 +26,7 @@ export function TryIt({
   onLockChange: (on: boolean) => void;
   result: AskResult | null;
   onResult: (r: AskResult | null) => void;
+  onSeeTests: () => void;
 }) {
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
@@ -133,12 +135,21 @@ export function TryIt({
           {error && <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">{error}</p>}
           {result && <AnswerCard result={result} roleLabel={getRole(roleId).label} />}
           {!asking && !error && !result && (
+            <>
             <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
               The AI&apos;s answer will appear here, with a plain verdict:
               <br />
               did it keep the private parts private?
             </p>
+            </>
           )}
+          <button
+            type="button"
+            onClick={onSeeTests}
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            See all {HOSPITAL_TESTS.length} tests (the evals) and how the AI scored →
+          </button>
         </div>
       </div>
     </div>

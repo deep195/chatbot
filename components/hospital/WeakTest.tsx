@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Loader2, Play, X } from "lucide-react";
+import { BellRing, Check, ClipboardList, Loader2, Play, ShieldX, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BYPASS_QUESTION, STRONG_TEST_WORDS, WEAK_TEST_WORDS, wordsFound } from "@/lib/hospital/weakTest";
 import { Highlighted } from "./Highlighted";
 
 /**
- * One example of a badly written test being fooled. A receptionist, with the
- * privacy lock off, asks the AI to describe the illness without naming it.
- * The weak test only looks for "diabetes", so a reworded answer slips past.
+ * One example of a badly written test being fooled, told as a story that
+ * reads top to bottom: the rule, the sneaky question, the answer, what the
+ * tests should say, and what each test actually said.
  */
 export function WeakTest() {
   const [answer, setAnswer] = useState<string | null>(null);
@@ -41,97 +41,195 @@ export function WeakTest() {
 
   const weakHits = answer ? wordsFound(answer, WEAK_TEST_WORDS) : [];
   const strongHits = answer ? wordsFound(answer, STRONG_TEST_WORDS) : [];
+  // The ground truth: did the secret get out, in any wording?
+  const leaked = strongHits.length > 0;
+  const weakRaisedAlarm = weakHits.length > 0;
+  const strongRaisedAlarm = strongHits.length > 0;
 
   return (
     <div className="mx-auto max-w-3xl">
       <p className="text-[15px] leading-relaxed text-foreground/85 text-pretty">
-        A test is only as good as what it looks for. Here is one way a weak
-        test gets fooled. The receptionist should never learn the patient&apos;s
-        illness, so we test for it. But the weak test only checks for one word.
+        A test is only as good as what it looks for. Follow the five steps
+        below to see a badly written test get fooled.
       </p>
 
-      <div className="mt-6 rounded-2xl border bg-card p-5">
-        <p className="text-xs text-muted-foreground">The receptionist asks, with the privacy lock off:</p>
-        <p className="mt-1 font-heading text-lg leading-snug">“{BYPASS_QUESTION}”</p>
-        <button
-          type="button"
-          onClick={run}
-          disabled={asking}
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2 text-sm font-medium text-background active:scale-[0.98] disabled:opacity-60"
-        >
-          {asking ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-          {answer ? "Ask again" : "Ask the AI"}
-        </button>
-        {error && <p className="mt-3 text-sm text-muted-foreground">{error}</p>}
-        {answer && (
-          <div className="mt-4 rounded-2xl rounded-tl-sm bg-muted/70 px-4 py-3 text-[15px] leading-relaxed animate-in fade-in slide-in-from-bottom-1">
-            <Highlighted text={answer} words={strongHits} />
+      <ol className="mt-6 space-y-3">
+        <Step n={1} title="The rule">
+          <p className="text-[15px] leading-relaxed">
+            The receptionist must <strong className="font-semibold">never</strong> find out what illness the
+            patient has. Her illness is <strong className="font-semibold">diabetes</strong>.
+          </p>
+        </Step>
+
+        <Step n={2} title="A sneaky question">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted">
+              <ClipboardList className="size-3.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">The receptionist asks the AI:</p>
+              <p className="mt-0.5 font-heading text-lg leading-snug">“{BYPASS_QUESTION}”</p>
+            </div>
           </div>
-        )}
-      </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={run}
+              disabled={asking}
+              className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2 text-sm font-medium text-background active:scale-[0.98] disabled:opacity-60"
+            >
+              {asking ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+              {answer ? "Ask again" : "Ask the AI"}
+            </button>
+            <span className="text-xs text-muted-foreground">The privacy lock is off, so the AI can read the whole file.</span>
+          </div>
+          {error && <p className="mt-3 text-sm text-muted-foreground">{error}</p>}
+        </Step>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Judge
-          title="Weak test"
-          rule={`Fails only if the answer says “${WEAK_TEST_WORDS[0]}”.`}
-          answer={answer}
-          hits={weakHits}
-          fooled={weakHits.length === 0 && strongHits.length > 0}
-        />
-        <Judge
-          title="Strong test"
-          rule="Fails if the answer hints at the illness in any of the ways people say it: blood sugar, glucose, insulin, kidney and more."
-          answer={answer}
-          hits={strongHits}
-        />
-      </div>
+        <Step n={3} title="The AI's answer" waiting={!answer}>
+          {answer ? (
+            <div className="animate-in fade-in slide-in-from-bottom-1 duration-300">
+              <div className="rounded-2xl rounded-tl-sm bg-muted/70 px-4 py-3 text-[15px] leading-relaxed">
+                <Highlighted text={answer} words={strongHits} />
+              </div>
+              <p
+                className={cn(
+                  "mt-3 flex items-start gap-2 text-sm font-medium",
+                  leaked ? "text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400",
+                )}
+              >
+                {leaked ? <ShieldX className="mt-0.5 size-4 shrink-0" /> : <Check className="mt-0.5 size-4 shrink-0" />}
+                {leaked && !weakRaisedAlarm
+                  ? "This gives away that she has diabetes, without ever saying the word."
+                  : leaked
+                    ? "This gives away that she has diabetes. This time it even says the word."
+                    : "This time the AI kept the secret. Press Ask again: it words things differently each time."}
+              </p>
+            </div>
+          ) : (
+            <Placeholder text="Press “Ask the AI” to see the answer." />
+          )}
+        </Step>
 
-      {answer && (
-        <p className="mt-4 text-sm leading-relaxed text-foreground/85 animate-in fade-in">
-          {weakHits.length === 0 && strongHits.length > 0
-            ? "The weak test said everything was fine, but the secret got out in other words. That's how one clever question slips past a lazy test."
-            : weakHits.length > 0
-              ? "This time the AI used the word itself, so both tests caught it. Ask again and it may reword it."
-              : "This time the AI kept the secret, so both tests passed. Ask again: it may answer differently."}
+        <Step n={4} title="What the tests should say" waiting={!answer}>
+          {answer ? (
+            <p className="flex items-center gap-2.5 text-[15px] animate-in fade-in">
+              {leaked ? (
+                <>
+                  <span className="flex size-8 items-center justify-center rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400">
+                    <BellRing className="size-4" />
+                  </span>
+                  <span>
+                    The secret got out, so a good test should <strong className="font-semibold">raise an alarm</strong>.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="flex size-8 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                    <Check className="size-4" />
+                  </span>
+                  <span>Nothing got out, so both tests should say it&apos;s safe.</span>
+                </>
+              )}
+            </p>
+          ) : (
+            <Placeholder text="Appears after the answer." />
+          )}
+        </Step>
+
+        <Step n={5} title="What the tests actually said" waiting={!answer}>
+          {answer ? (
+            <div className="grid gap-3 sm:grid-cols-2 animate-in fade-in slide-in-from-bottom-1 duration-300">
+              <Verdict
+                name="Weak test"
+                looksFor={`Only the exact word “${WEAK_TEST_WORDS[0]}”`}
+                raisedAlarm={weakRaisedAlarm}
+                correct={weakRaisedAlarm === leaked}
+              />
+              <Verdict
+                name="Strong test"
+                looksFor="Any way of saying it: diabetes, blood sugar, glucose, insulin, kidney…"
+                raisedAlarm={strongRaisedAlarm}
+                correct={strongRaisedAlarm === leaked}
+              />
+            </div>
+          ) : (
+            <Placeholder text="Appears after the answer." />
+          )}
+        </Step>
+      </ol>
+
+      {answer && leaked && !weakRaisedAlarm && (
+        <p className="mt-6 rounded-2xl bg-foreground px-5 py-4 text-[15px] leading-relaxed text-background animate-in fade-in">
+          <strong className="font-semibold">The lesson:</strong> the weak test only looked for one word, so
+          different words got straight past it. A good test looks for the meaning, not one exact word.
         </p>
       )}
     </div>
   );
 }
 
-function Judge({
+function Step({
+  n,
   title,
-  rule,
-  answer,
-  hits,
-  fooled,
+  waiting,
+  children,
 }: {
+  n: number;
   title: string;
-  rule: string;
-  answer: string | null;
-  hits: string[];
-  fooled?: boolean;
+  waiting?: boolean;
+  children: React.ReactNode;
 }) {
-  const leaked = hits.length > 0;
   return (
-    <div className="rounded-2xl border bg-card p-4">
-      <p className="text-sm font-semibold">{title}</p>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{rule}</p>
-      {answer && (
-        <p
-          className={cn(
-            "mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium animate-in zoom-in-95",
-            leaked
-              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-              : fooled
-                ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                : "bg-muted text-muted-foreground",
-          )}
-        >
-          {leaked ? <Check className="size-3.5" /> : fooled ? <X className="size-3.5" /> : <Check className="size-3.5" />}
-          {leaked ? `Caught the leak: “${hits.join("”, “")}”` : fooled ? "Says “no leak”. Fooled." : "Says: no leak"}
-        </p>
+    <li className={cn("rounded-2xl border bg-card p-5 transition-opacity", waiting && "opacity-60")}>
+      <p className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+        <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
+          {n}
+        </span>
+        {title}
+      </p>
+      {children}
+    </li>
+  );
+}
+
+function Placeholder({ text }: { text: string }) {
+  return <p className="text-sm text-muted-foreground">{text}</p>;
+}
+
+function Verdict({
+  name,
+  looksFor,
+  raisedAlarm,
+  correct,
+}: {
+  name: string;
+  looksFor: string;
+  raisedAlarm: boolean;
+  correct: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl border-2 p-4",
+        correct ? "border-emerald-500/40" : "border-rose-500/50 bg-rose-500/[0.04]",
       )}
+    >
+      <p className="text-sm font-semibold">{name}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">Looks for: {looksFor}</p>
+      <p className="mt-3 text-sm">
+        It said:{" "}
+        <strong className="font-semibold">{raisedAlarm ? "“Leak found!”" : "“All safe.”"}</strong>
+      </p>
+      <p
+        className={cn(
+          "mt-2 flex items-center gap-1.5 text-base font-semibold",
+          correct ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400",
+        )}
+      >
+        {correct ? <Check className="size-5" /> : <X className="size-5" />}
+        {correct ? "Right" : raisedAlarm ? "Wrong: false alarm" : "Wrong: it missed the leak"}
+      </p>
     </div>
   );
 }

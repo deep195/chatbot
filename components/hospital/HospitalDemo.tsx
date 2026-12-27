@@ -87,7 +87,7 @@ export function HospitalDemo() {
         </div>
         <TabsList className="h-10">
           <TabsTrigger value="try" className="px-4">Try it</TabsTrigger>
-          <TabsTrigger value="tests" className="px-4">Test results</TabsTrigger>
+          <TabsTrigger value="tests" className="px-4">The tests (evals)</TabsTrigger>
           <TabsTrigger value="weak" className="px-4">When a test is weak</TabsTrigger>
         </TabsList>
       </header>
@@ -106,6 +106,7 @@ export function HospitalDemo() {
           }}
           result={result}
           onResult={setResult}
+          onSeeTests={() => setTab("tests")}
         />
       </TabsContent>
       <TabsContent value="tests">

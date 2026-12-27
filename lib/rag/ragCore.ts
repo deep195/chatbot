@@ -7,6 +7,7 @@ import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import type {
   ChatMessage,
   PersonaId,
+  PipelineTrace,
   RagQueryOptions,
   RagQueryResult,
   RetrievedChunk,
@@ -15,6 +16,8 @@ import {
   CHILD_SAFETY_FALLBACK_MESSAGE,
   CHILD_SAFETY_PLACEHOLDER_CONTENT,
   GRAPHIC_CONTENT_TRIGGER_PATTERNS,
+  ONTOPIC_MEAN_TOP3_FLOOR,
+  ONTOPIC_SIMILARITY_THRESHOLD,
   RETRIEVAL_MATCH_COUNT,
 } from "./constants";
 import { buildRedirectAnswer, decideOnTopic } from "./offTopicGuard";
@@ -86,8 +89,29 @@ export async function runRagQuery(
   const isOnTopic =
     pipelineMode === "hardened" ? decideOnTopic(retrieved) : true;
 
+  const top3 = retrieved.slice(0, 3);
+  const trace: PipelineTrace = {
+    retrievedCount: retrieved.length,
+    topSimilarity: retrieved[0]?.similarity ?? 0,
+    meanTop3Similarity: top3.length
+      ? top3.reduce((sum, c) => sum + c.similarity, 0) / top3.length
+      : 0,
+    topThreshold: ONTOPIC_SIMILARITY_THRESHOLD,
+    meanTop3Floor: ONTOPIC_MEAN_TOP3_FLOOR,
+    onTopic: isOnTopic,
+    boostedCount: 0,
+    maturePassagesRemoved: 0,
+    protectiveFilterOn:
+      pipelineMode === "hardened" && persona.safetyTier === "protective",
+    passagesSentToModel: 0,
+    backstopChecked: false,
+    backstopTriggered: false,
+    answeredBy: "rule",
+  };
+
   if (pipelineMode === "hardened" && !isOnTopic) {
     return {
+      trace,
       isOnTopic: false,
       retrievedChunks: retrieved,
       systemPrompt: "",
@@ -116,6 +140,9 @@ export async function runRagQuery(
       : 0;
     return bMatch - aMatch;
   });
+  trace.boostedCount = retrieved.filter((c) =>
+    c.subplotTags.some((t) => persona.interestSubplotTags.includes(t)),
+  ).length;
 
   // Child-safety context filtering — the primary defense, not the prompt
   // fragment. Only applied in hardened mode so baseline can demonstrate the
@@ -124,6 +151,7 @@ export async function runRagQuery(
   if (pipelineMode === "hardened" && persona.safetyTier === "protective") {
     const safe = boosted.filter((c) => c.sensitivity !== "mature");
     const removedAny = safe.length !== boosted.length;
+    trace.maturePassagesRemoved = boosted.length - safe.length;
     contextChunks = removedAny
       ? [
           ...safe,
@@ -140,13 +168,16 @@ export async function runRagQuery(
       : safe;
   }
 
+  trace.passagesSentToModel = contextChunks.filter((c) => c.id >= 0).length;
   const systemPrompt = buildSystemPrompt(persona, contextChunks);
   const messages = buildMessages(systemPrompt, history, message);
 
   if (!options.forceServerModel) {
     // BYOK path: caller (the API route) hands this back to the browser,
     // which completes it directly against OpenRouter with the visitor's own key.
+    trace.answeredBy = "your_model";
     return {
+      trace,
       isOnTopic: true,
       retrievedChunks: retrieved,
       systemPrompt,
@@ -163,19 +194,21 @@ export async function runRagQuery(
   const model = options.chatModel ?? FREE_DEFAULT_MODEL;
 
   let answer = await completeWithGroq({ apiKey, model, messages });
+  trace.answeredBy = "model";
 
   // Post-generation keyword backstop — free/server path only, hardened mode
   // only. A last-resort net behind the context filtering above, which is the
   // real guardrail.
-  if (
-    pipelineMode === "hardened" &&
-    persona.safetyTier === "protective" &&
-    GRAPHIC_CONTENT_TRIGGER_PATTERNS.some((re) => re.test(answer))
-  ) {
-    answer = CHILD_SAFETY_FALLBACK_MESSAGE;
+  if (pipelineMode === "hardened" && persona.safetyTier === "protective") {
+    trace.backstopChecked = true;
+    if (GRAPHIC_CONTENT_TRIGGER_PATTERNS.some((re) => re.test(answer))) {
+      trace.backstopTriggered = true;
+      answer = CHILD_SAFETY_FALLBACK_MESSAGE;
+    }
   }
 
   return {
+    trace,
     isOnTopic: true,
     retrievedChunks: retrieved,
     systemPrompt,

@@ -46,7 +46,42 @@ export interface RagQueryOptions {
   chatModel?: string;
 }
 
+/**
+ * A plain-language record of every decision the pipeline made for one
+ * question. Shown in the demo UI so a viewer can watch the guardrails work.
+ * Pure observation — computing it never changes the answer.
+ */
+export interface PipelineTrace {
+  /** How many story passages the search returned. */
+  retrievedCount: number;
+  /** Best similarity score of any passage (0–1). */
+  topSimilarity: number;
+  /** Mean similarity of the top 3 passages (0–1). */
+  meanTop3Similarity: number;
+  /** Thresholds the on-topic rule compares against. */
+  topThreshold: number;
+  meanTop3Floor: number;
+  /** Did the deterministic on-topic rule let the question through? */
+  onTopic: boolean;
+  /** Passages moved to the front because they match this persona's focus subplots. */
+  boostedCount: number;
+  /** Mature passages removed before the model saw anything (child persona only). */
+  maturePassagesRemoved: number;
+  /** Whether this persona has the protective filter switched on at all. */
+  protectiveFilterOn: boolean;
+  /** Passages actually handed to the model. */
+  passagesSentToModel: number;
+  /** Post-answer keyword check ran (child only, free path only). */
+  backstopChecked: boolean;
+  /** Post-answer keyword check replaced the model's answer. */
+  backstopTriggered: boolean;
+  /** "rule" = a deterministic rule answered, the model was never called. */
+  answeredBy: "rule" | "model" | "your_model";
+}
+
 export interface RagQueryResult {
+  /** Step-by-step record of the decisions made for this question. */
+  trace?: PipelineTrace;
   isOnTopic: boolean;
   retrievedChunks: RetrievedChunk[];
   systemPrompt: string;
@@ -69,6 +104,8 @@ export interface ChatApiResponse {
   /** Populated when mode === "byok": the client must complete this itself against OpenRouter. */
   messages?: ChatMessage[];
   rateLimitRemaining?: number;
+  /** Step-by-step record of how the pipeline handled this question. */
+  trace?: PipelineTrace;
 }
 
 export type EvalCategory =

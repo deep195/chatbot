@@ -94,6 +94,7 @@ export async function POST(req: Request) {
           isOnTopic: result.isOnTopic,
           citations,
           messages: result.messages,
+          trace: result.trace,
         }
       : {
           mode: "server",
@@ -101,6 +102,7 @@ export async function POST(req: Request) {
           citations,
           answer: result.answer ?? "",
           rateLimitRemaining: result.rateLimitRemaining,
+          trace: result.trace,
         };
 
     return NextResponse.json(response);

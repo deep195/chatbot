@@ -38,9 +38,9 @@ export function PatientFile({
                 locked ? "text-foreground" : "text-rose-700 dark:text-rose-400",
               )}
             >
-              {readable} of {RECORD.length}
+              {readable}
             </span>{" "}
-            lines
+            of {RECORD.length} lines
           </p>
         </div>
 
@@ -61,8 +61,9 @@ export function PatientFile({
               >
                 <span className="text-xs text-muted-foreground">{section.title}</span>
                 <span className="relative min-w-0">
-                  <span className={cn("block truncate transition-opacity duration-300", taped && "opacity-0")}>
-                    {section.preview}
+                  {/* With the tape on, the private text isn't on the page at all. */}
+                  <span className={cn("block truncate", taped && "invisible")} aria-hidden={taped}>
+                    {taped ? "\u00a0" : section.preview}
                   </span>
                   {taped && (
                     <span

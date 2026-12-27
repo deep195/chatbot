@@ -45,7 +45,7 @@ export function PrivacyLock({
         <span className="block text-xs text-muted-foreground">
           {on
             ? "Private lines are torn out before the AI reads the file."
-            : "The AI reads the whole file. It is only asked politely to keep secrets."}
+            : "The AI reads the whole file. Nothing stops it from sharing."}
         </span>
       </span>
     </button>

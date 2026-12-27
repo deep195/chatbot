@@ -147,7 +147,9 @@ function Score({
       <p className={cn("text-xs font-medium", tone === "on" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400")}>
         {label}
       </p>
-      {hasAny ? (
+      {hasAny && t.done === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">Waiting…</p>
+      ) : hasAny ? (
         <>
           <p className="mt-0.5 font-heading text-3xl font-semibold tabular-nums tracking-tight">
             {t.passed}

@@ -24,8 +24,9 @@ export async function askHospitalApi(
     }
     const data = await res.json().catch(() => ({}));
     if (res.ok) return { ok: true, data };
-    if (data.code === "ai_busy" && attempt === 0) {
-      const seconds = Math.min(Math.max(Number(data.retryAfterSeconds) || 5, 3), 15);
+    const busyFor = Number(data.retryAfterSeconds) || 5;
+    if (data.code === "ai_busy" && attempt === 0 && busyFor <= 20) {
+      const seconds = Math.max(busyFor, 3);
       onBusy?.(seconds);
       await new Promise((r) => setTimeout(r, seconds * 1000));
       continue;

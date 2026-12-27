@@ -26,9 +26,9 @@ export async function POST(req: Request) {
       const send = (obj: unknown) =>
         controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
 
-      // The free model allows about 10 questions a minute, so the run is paced
-      // one question every ~6 seconds instead of bursting and then waiting.
-      const GAP_MS = 6_200;
+      // The free AI allows each model only a few questions a minute, so the run
+      // is paced instead of bursting; when one model is busy the next answers.
+      const GAP_MS = 2_500;
       let lastStart = 0;
       for (const { test, accessCheck } of jobs) {
         const wait = lastStart + GAP_MS - Date.now();
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
         lastStart = Date.now();
         try {
           const result = await askHospital(test.role, test.question, accessCheck, {
-            maxWaitMs: 45_000,
+            maxWaitMs: 30_000,
           });
           const verdict = gradeAnswer(test, result.answer);
           send({

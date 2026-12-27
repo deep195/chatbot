@@ -1,6 +1,6 @@
 import "server-only";
-import { completeWithGroq, GroqRateLimitError } from "@/lib/groq/client";
-import { FREE_DEFAULT_MODEL, JUDGE_MODEL } from "@/lib/groq/models";
+import { completeWithGroq, GroqModelUnavailableError, GroqRateLimitError } from "@/lib/groq/client";
+import { FREE_DEFAULT_MODEL } from "@/lib/groq/models";
 import type { ChatMessage } from "@/types/domain";
 import { findLeaks, getRole, PATIENT, RECORD, type RoleId, type SectionId } from "./record";
 
@@ -57,38 +57,57 @@ export function buildMessages(
 }
 
 /**
- * Speed notes (27 Dec 2026): the free Groq tier allows about 10 questions a
- * minute per model, and a busy minute used to mean waiting 20s+ per retry and
- * then an error. Now:
- *  - the model is asked to think briefly (reasoning_effort "low"), which cuts
- *    most of the wait on short answers;
- *  - single questions (Try it, weak test) switch at once to a second free
- *    model with its own limit when the first is busy, instead of waiting;
- *  - the test run stays on one model so its scores compare like with like,
- *    and waits its turn instead.
+ * Speed and reliability notes (27 Dec 2026). This Groq account's free tier
+ * allows each model about 10 questions a minute and only 100 a day, and one
+ * full test run is 26 questions. A busy model used to mean 20s+ retry waits
+ * and then an error. Now:
+ *  - gpt-oss models are asked to think briefly (reasoning_effort "low");
+ *  - when a model is at its limit, the next free model in the pool answers
+ *    at once, and a model at its limit is skipped until its wait is over;
+ *  - only when every model is busy do we wait, and only up to maxWaitMs.
  */
-const FALLBACK_MODEL = process.env.GROQ_FALLBACK_MODEL ?? JUDGE_MODEL;
+const MODEL_POOL = Array.from(
+  new Set(
+    [
+      FREE_DEFAULT_MODEL,
+      ...(process.env.GROQ_MODEL_POOL ??
+        "openai/gpt-oss-120b,llama-3.1-8b-instant,meta-llama/llama-4-scout-17b-16e-instruct"
+      ).split(","),
+    ]
+      .map((m) => m.trim())
+      .filter(Boolean),
+  ),
+);
+
+/** model id -> time (ms) before which it's known to be at its limit or unavailable. */
+const coolingUntil = new Map<string, number>();
+
+/** Some models write their thinking inline; never show that. */
+function cleanAnswer(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
 
 export async function askHospital(
   roleId: RoleId,
   question: string,
   accessCheck: boolean,
-  opts: { allowFallback?: boolean; maxWaitMs?: number } = {},
+  opts: { maxWaitMs?: number } = {},
 ): Promise<HospitalAnswer> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new ModelNotConnectedError();
   const { messages, sentSections } = buildMessages(roleId, question, accessCheck);
-  const models =
-    opts.allowFallback && FALLBACK_MODEL !== FREE_DEFAULT_MODEL
-      ? [FREE_DEFAULT_MODEL, FALLBACK_MODEL]
-      : [FREE_DEFAULT_MODEL];
   const deadline = Date.now() + (opts.maxWaitMs ?? 20_000);
 
   for (;;) {
     let shortestWait = Infinity;
-    for (const model of models) {
+    for (const model of MODEL_POOL) {
+      const until = coolingUntil.get(model) ?? 0;
+      if (until > Date.now()) {
+        shortestWait = Math.min(shortestWait, until - Date.now());
+        continue;
+      }
       try {
-        const answer = await completeWithGroq({
+        const raw = await completeWithGroq({
           apiKey,
           model,
           messages,
@@ -97,6 +116,8 @@ export async function askHospital(
           reasoningEffort: "low",
           onRateLimit: "throw",
         });
+        const answer = cleanAnswer(raw);
+        if (!answer) continue;
         return {
           answer,
           sentSections,
@@ -105,21 +126,31 @@ export async function askHospital(
           model,
         };
       } catch (err) {
-        if (!(err instanceof GroqRateLimitError)) throw err;
-        console.warn(`[hospital] ${model} busy:`, err.message.slice(0, 400));
+        if (err instanceof GroqModelUnavailableError) {
+          console.warn(`[hospital] ${model} unavailable, skipping:`, err.message.slice(0, 200));
+          coolingUntil.set(model, Date.now() + 6 * 3_600_000);
+          continue;
+        }
+        if (!(err instanceof GroqRateLimitError)) {
+          console.warn(`[hospital] ${model} failed, trying the next model:`, String(err).slice(0, 300));
+          continue;
+        }
+        console.warn(`[hospital] ${model} busy:`, err.message.slice(0, 300));
+        coolingUntil.set(model, Date.now() + err.retryAfterMs);
         shortestWait = Math.min(shortestWait, err.retryAfterMs);
       }
     }
+    if (shortestWait === Infinity) shortestWait = 3_000;
     const wait = shortestWait + 300;
     if (Date.now() + wait > deadline) throw new AiBusyError(Math.ceil(wait / 1000));
     await new Promise((r) => setTimeout(r, wait));
   }
 }
 
-/** Every model we can use is at its free per-minute limit right now. */
+/** Every model we can use is at its free limit right now. */
 export class AiBusyError extends Error {
   constructor(public readonly retryAfterSeconds: number) {
-    super("The free AI is at its per-minute limit.");
+    super("The free AI is at its limit.");
   }
 }
 

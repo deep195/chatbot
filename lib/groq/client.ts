@@ -9,10 +9,20 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Groq's 429 body includes "Please try again in 12.43s" — parse it for a precise wait. */
-function parseRetryAfterMs(errorText: string): number | null {
-  const match = errorText.match(/try again in ([\d.]+)s/i);
-  return match ? Math.ceil(parseFloat(match[1]) * 1000) : null;
+/**
+ * Groq's 429 body says how long to wait, e.g. "try again in 6s", "in 14m24s"
+ * (daily limit) or "in 350ms". Parse it so callers can tell a short
+ * per-minute pause from a long daily one.
+ */
+export function parseRetryAfterMs(errorText: string): number | null {
+  const match = errorText.match(/try again in ((?:[\d.]+(?:h|ms|m|s))+)/i);
+  if (!match) return null;
+  let ms = 0;
+  for (const [, n, unit] of match[1].matchAll(/([\d.]+)(h|ms|m|s)/gi)) {
+    const v = parseFloat(n);
+    ms += unit === "h" ? v * 3_600_000 : unit === "m" ? v * 60_000 : unit === "ms" ? v : v * 1000;
+  }
+  return Math.ceil(ms);
 }
 
 /**
@@ -52,7 +62,9 @@ export async function completeWithGroq(params: {
         messages: params.messages,
         temperature: params.temperature ?? 0.4,
         max_completion_tokens: params.maxTokens ?? 1200,
-        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+        ...(reasoningEffort && params.model.startsWith("openai/gpt-oss")
+          ? { reasoning_effort: reasoningEffort }
+          : {}),
         ...(params.jsonMode
           ? { response_format: { type: "json_object" } }
           : {}),
@@ -75,6 +87,9 @@ export async function completeWithGroq(params: {
     if (res.status === 400 && reasoningEffort && /reasoning/i.test(text)) {
       reasoningEffort = undefined;
       continue;
+    }
+    if (params.onRateLimit === "throw" && (res.status === 404 || (res.status === 400 && /model/i.test(text) && /(not exist|decommission|not found|not supported)/i.test(text)))) {
+      throw new GroqModelUnavailableError(text);
     }
     if (res.status === 429 && params.onRateLimit === "throw") {
       throw new GroqRateLimitError(parseRetryAfterMs(text) ?? 5000, text);
@@ -101,5 +116,12 @@ export class GroqRateLimitError extends Error {
     detail: string,
   ) {
     super(`Groq rate limit: ${detail.slice(0, 300)}`);
+  }
+}
+
+/** The model id isn't served (retired or never existed); try another. */
+export class GroqModelUnavailableError extends Error {
+  constructor(detail: string) {
+    super(`Groq model unavailable: ${detail.slice(0, 300)}`);
   }
 }

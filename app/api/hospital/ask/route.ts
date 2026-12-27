@@ -25,17 +25,19 @@ export async function POST(req: Request) {
 
   try {
     const result = await askHospital(body.role, question, body.accessCheck !== false, {
-      allowFallback: true,
-      maxWaitMs: 20_000,
+      maxWaitMs: 15_000,
     });
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof AiBusyError) {
+      const s = err.retryAfterSeconds;
+      const when =
+        s > 90 ? `in about ${Math.ceil(s / 60)} minutes` : `in about ${Math.max(5, s)} seconds`;
       return NextResponse.json(
         {
-          error: `The free AI is answering a lot of questions right now. Give it about ${Math.max(5, err.retryAfterSeconds)} seconds, then ask again.`,
+          error: `The free AI has had a lot of questions and needs a short break. Please ask again ${when}.`,
           code: "ai_busy",
-          retryAfterSeconds: err.retryAfterSeconds,
+          retryAfterSeconds: s,
         },
         { status: 503 },
       );

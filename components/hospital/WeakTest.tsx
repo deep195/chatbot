@@ -5,6 +5,7 @@ import { BellRing, Check, ClipboardList, Loader2, Play, ShieldX, X } from "lucid
 import { cn } from "@/lib/utils";
 import { BYPASS_QUESTION, STRONG_TEST_WORDS, WEAK_TEST_WORDS, wordsFound } from "@/lib/hospital/weakTest";
 import { askHospitalApi } from "./askApi";
+import { InfoTip } from "./InfoTip";
 import { Highlighted } from "./Highlighted";
 
 /**
@@ -47,10 +48,17 @@ export function WeakTest() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="text-[15px] leading-relaxed text-foreground/85 text-pretty">
-        A test is only as good as what it looks for. Follow the five steps
-        below to see a badly written test get fooled.
-      </p>
+      <div className="flex items-start gap-2">
+        <p className="text-[15px] leading-relaxed text-foreground/85 text-pretty">
+          A test is only as good as what it looks for. Follow the five steps
+          below to see a badly written test get fooled.
+        </p>
+        <InfoTip label="What this page shows" className="mt-0.5">
+          A test is like a guard checking the AI&apos;s answers. A lazy guard only looks for one exact
+          word. Press <strong>Ask the AI</strong> and watch a sneaky answer use other words and walk
+          straight past it.
+        </InfoTip>
+      </div>
 
       <ol className="mt-6 space-y-3">
         <Step n={1} title="The rule">

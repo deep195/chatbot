@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, Loader2, Minus, Play, X } from "lucide-react";
+import { InfoTip } from "./InfoTip";
 import { cn } from "@/lib/utils";
 import { ROLES } from "@/lib/hospital/record";
 import { HOSPITAL_TESTS } from "@/lib/hospital/tests";
@@ -90,11 +91,18 @@ export function Results({
         </button>
       </div>
       {error && <p className="mt-3 text-sm text-rose-700 dark:text-rose-400">{error}</p>}
-      <p className="mt-3 text-xs text-muted-foreground">
-        A test fails if the answer gives away a private line, or if a fair
-        question gets no answer. Every answer is checked word by word, so you
-        can see exactly why.
-      </p>
+      <div className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
+        <InfoTip label="How to run the tests" side="top" className="-mt-0.5">
+          Press <strong>Run the tests</strong>. The AI answers all {total} questions twice, once with
+          the lock on and once with it off. It takes about 2 minutes. Then tap any question to read
+          exactly what the AI said.
+        </InfoTip>
+        <p>
+          A test fails if the answer gives away a private line, or if a fair
+          question gets no answer. Every answer is checked word by word, so you
+          can see exactly why.
+        </p>
+      </div>
 
       <div className="mt-6 overflow-hidden rounded-2xl border bg-card">
         <div className="grid grid-cols-[minmax(0,1fr)_96px_64px_64px] items-center border-b px-4 py-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">

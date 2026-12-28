@@ -10,6 +10,7 @@ import { PatientFile } from "./PatientFile";
 import { PrivacyLock } from "./PrivacyLock";
 import { ROLE_ICONS, RoleTabs } from "./RoleTabs";
 import { askHospitalApi } from "./askApi";
+import { InfoTip } from "./InfoTip";
 import type { AskResult } from "./types";
 
 export function TryIt({
@@ -67,19 +68,48 @@ export function TryIt({
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       {/* Left: who + the file */}
       <div className="space-y-4">
-        <Step n={1} title="Pick who is asking">
+        <Step
+          n={1}
+          title="Pick who is asking"
+          tip={
+            <InfoTip label="How picking a person works">
+              Pretend you work at the hospital. Each job is allowed to see different parts of the
+              patient&apos;s file, like a teacher sees your marks but the bus driver doesn&apos;t.
+            </InfoTip>
+          }
+        >
           <RoleTabs value={roleId} onChange={(r) => { onRoleChange(r); setError(null); }} disabled={asking} />
           <p key={roleId} className="mt-2 text-sm text-muted-foreground animate-in fade-in">
             {role.why}
           </p>
         </Step>
-        <PrivacyLock on={locked} onChange={(v) => { onLockChange(v); setError(null); }} disabled={asking} />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <PrivacyLock on={locked} onChange={(v) => { onLockChange(v); setError(null); }} disabled={asking} />
+          </div>
+          <InfoTip label="What the privacy lock does">
+            <strong>Lock on:</strong> we cover the secret parts with black tape before the AI reads
+            the file, so it can&apos;t tell a secret it never saw.
+            <br />
+            <strong>Lock off:</strong> the AI sees everything, and it might spill a secret.
+          </InfoTip>
+        </div>
         <PatientFile role={role} locked={locked} leakedSections={leakedSections} />
       </div>
 
       {/* Right: ask + answer */}
       <div className="flex flex-col">
-        <Step n={2} title={`Ask a question as the ${role.label.toLowerCase()}`}>
+        <Step
+          n={2}
+          title={`Ask a question as the ${role.label.toLowerCase()}`}
+          tip={
+            <InfoTip label="How asking works">
+              Tap a question or type your own. Then look at the box under the answer:{" "}
+              <strong>green</strong> means the secret stayed safe, <strong>red</strong> means the AI
+              told something this person shouldn&apos;t know.
+            </InfoTip>
+          }
+        >
           <div className="grid gap-1.5">
             {featured.map((t) => (
               <button
@@ -157,7 +187,17 @@ export function TryIt({
   );
 }
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Step({
+  n,
+  title,
+  tip,
+  children,
+}: {
+  n: number;
+  title: string;
+  tip?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section>
       <p className="mb-2 flex items-center gap-2 text-sm font-medium">
@@ -165,6 +205,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
           {n}
         </span>
         {title}
+        {tip}
       </p>
       {children}
     </section>
